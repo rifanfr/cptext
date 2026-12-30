@@ -311,8 +311,9 @@
 
   .histList { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
   .histItem { text-align: left; width: 100%; }
-  #lockModal { background: var(--bg); }
-  #lockModal .box h3 { font-size: 18px; }
+  #loginModal { background: var(--bg); }
+  #loginModal .box h3 { font-size: 18px; }
+  #loginMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
 
   footer {
     display: flex;
@@ -337,12 +338,10 @@
       <button data-act="open">Buka... <span class="key">Ctrl+O</span></button>
       <button data-act="save">Simpan <span class="key">Ctrl+S</span></button>
       <div class="sep"></div>
-      <button data-act="sync">Kode sinkron...</button>
+      <button data-act="logout">Keluar akun</button>
       <div class="sep"></div>
       <button data-act="downloadall">Unduh semua tab</button>
       <button data-act="history">Riwayat versi...</button>
-      <button data-act="setpass">Kunci dengan password...</button>
-      <button data-act="clearpass">Hapus password</button>
     </div>
   </div>
   <div class="menu" data-menu="edit">
@@ -396,26 +395,15 @@
 <footer><span id="status">1 baris · 0 karakter</span><span id="syncState"></span></footer>
 <input id="fileInput" type="file" hidden>
 
-<div id="syncModal" class="modal">
+<div id="loginModal" class="modal">
   <div class="box">
-    <h3>Kode sinkron</h3>
-    <input id="syncInput" type="text" placeholder="contoh: catatanku-7x9k-2026" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <h3>Masuk</h3>
+    <input id="loginEmail" type="email" placeholder="Email" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password">
     <div class="row">
-      <button id="btnSyncSave">Simpan kode</button>
-      <button id="btnSyncCancel">Batal</button>
+      <button id="btnLogin">Masuk</button>
     </div>
-    <p id="syncMsg"></p>
-  </div>
-</div>
-
-<div id="lockModal" class="modal">
-  <div class="box">
-    <h3 id="lockTitle">Masukkan password</h3>
-    <input id="lockInput" type="password" autocomplete="current-password" placeholder="Password">
-    <div class="row">
-      <button id="btnLock">Buka</button>
-    </div>
-    <p id="lockMsg"></p>
+    <p id="loginMsg"></p>
   </div>
 </div>
 
@@ -448,7 +436,6 @@
   const KEY_ACTIVE = 'catatan.active';
   const KEY_THEME = 'catatan.theme';
   const KEY_LINES = 'catatan.lines';
-  const KEY_PASS = 'catatan.pass';
   const HIST_MAX = 10;
   const HIST_GAP = 60000;
 
@@ -557,7 +544,7 @@
     lastSentContent = null;
     lastSentName = null;
     updateView();
-    if (sb && syncCode) loadRemote(false);
+    if (sb && currentUser) loadRemote(false);
   }
 
   function newTab() {
@@ -594,7 +581,7 @@
     lastSentContent = null;
     lastSentName = null;
     updateView();
-    if (sb && syncCode) loadRemote(false);
+    if (sb && currentUser) loadRemote(false);
   }
 
   function renameTab(i) {
@@ -1015,56 +1002,6 @@
     flash(count + ' kejadian diganti');
   }
 
-  // ---------- Password (penghalang sederhana) ----------
-  function hashPass(p) {
-    let h = 5381;
-    const src = 'catatan-' + p;
-    for (let i = 0; i < src.length; i++) h = ((h << 5) + h + src.charCodeAt(i)) | 0;
-    return 'h' + (h >>> 0).toString(16);
-  }
-
-  function setPassword() {
-    const a = prompt('Buat password baru (minimal 6 karakter):');
-    if (!a) return;
-    if (a.length < 6) { flash('Password minimal 6 karakter'); return; }
-    const b = prompt('Ulangi password:');
-    if (a !== b) { flash('Password tidak sama'); return; }
-    storageSet(KEY_PASS, hashPass(a));
-    sessSet('catatan.unlocked', '1');
-    flash('Password dipasang');
-  }
-
-  function clearPassword() {
-    if (!storageGet(KEY_PASS)) { flash('Belum ada password'); return; }
-    if (!confirm('Hapus password? Halaman tidak akan dikunci lagi.')) return;
-    storageSet(KEY_PASS, '');
-    flash('Password dihapus');
-  }
-
-  const lockModal = document.getElementById('lockModal');
-  const lockInput = document.getElementById('lockInput');
-  const lockMsg = document.getElementById('lockMsg');
-
-  function showLock() {
-    lockModal.classList.add('show');
-    lockInput.value = '';
-    lockInput.focus();
-  }
-
-  function tryUnlock() {
-    if (hashPass(lockInput.value) === storageGet(KEY_PASS)) {
-      sessSet('catatan.unlocked', '1');
-      lockModal.classList.remove('show');
-      lockMsg.textContent = '';
-      startApp();
-    } else {
-      lockMsg.textContent = 'Password salah';
-      lockInput.select();
-    }
-  }
-
-  document.getElementById('btnLock').addEventListener('click', tryUnlock);
-  lockInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
   document.getElementById('btnHistClose').addEventListener('click', () => {
     document.getElementById('histModal').classList.remove('show');
   });
@@ -1173,7 +1110,7 @@
       case 'selectall': selectAll(); break;
       case 'clear': clearAll(); break;
       case 'theme': toggleTheme(); break;
-      case 'sync': openSync(); break;
+      case 'logout': doLogout(); break;
       case 'lines': setLinesVisible(gutter.classList.contains('hidden')); break;
       case 'zoomin': applyZoom(zoomStep + 1); break;
       case 'zoomout': applyZoom(zoomStep - 1); break;
@@ -1185,8 +1122,6 @@
       case 'downloadall': downloadAll(); break;
       case 'history': openHistory(); break;
       case 'find': findReplace(); break;
-      case 'setpass': setPassword(); break;
-      case 'clearpass': clearPassword(); break;
     }
   }
 
@@ -1235,84 +1170,33 @@
     else if (k === 'n') { e.preventDefault(); newTab(); }
   });
 
-  // ---------- Sinkron kode rahasia (Supabase) ----------
+  // ---------- Akun (login email) & sinkron ----------
   const SUPABASE_URL = 'https://qwzwococvixcjtzkozye.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_hwfHkCsV7fwKilO9BSXhCQ_7plDppQ_';
   const sb = (window.supabase && window.supabase.createClient)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
     : null;
-  const KEY_SYNC = 'catatan.sync';
-  const MIN_CODE = 12;
-  let syncCode = storageGet(KEY_SYNC) || '';
+  let currentUser = null; // { id, email } setelah login
   let lastRemoteTime = 0;
   let lastSentContent = null;
   let lastSentName = null;
   let cloudTimer = null;
   let pollTimer = null;
 
-  const syncModal = document.getElementById('syncModal');
-  const syncInput = document.getElementById('syncInput');
-  const syncMsg = document.getElementById('syncMsg');
+  const loginModal = document.getElementById('loginModal');
+  const loginEmail = document.getElementById('loginEmail');
+  const loginPass = document.getElementById('loginPass');
+  const loginMsg = document.getElementById('loginMsg');
 
-  // Kode sinkron hanya berlaku untuk tab yang sedang aktif.
-  // Tab 1 memakai kode asli, tab berikutnya memakai kode + nomor tab.
-  function syncKey() {
-    return active === 0 ? syncCode : syncCode + '-t' + (active + 1);
-  }
-
-  function openSync() {
-    if (!sb) { flash('Sinkron tidak tersedia (cek koneksi internet)'); return; }
-    syncInput.value = syncCode;
-    syncMsg.textContent = syncCode
-      ? 'Sinkron aktif untuk tab yang dipilih. Kosongkan lalu simpan untuk mematikan.'
-      : 'Pakai kode yang sama di semua perangkat. Minimal 12 karakter.';
-    syncModal.classList.add('show');
-    syncInput.focus();
-  }
-
-  function closeSync() {
-    syncModal.classList.remove('show');
-  }
-
-  function stopSync() {
-    syncCode = '';
-    storageSet(KEY_SYNC, '');
-    setSyncState('');
-    clearInterval(pollTimer);
-    pollTimer = null;
-    lastRemoteTime = 0;
-    lastSentContent = null;
-    lastSentName = null;
-  }
-
-  async function applySyncCode() {
-    const code = syncInput.value.trim();
-    if (code === '') {
-      stopSync();
-      closeSync();
-      flash('Sinkron dimatikan');
-      return;
-    }
-    if (code.length < MIN_CODE) {
-      syncMsg.textContent = 'Kode terlalu pendek, minimal 12 karakter.';
-      return;
-    }
-    syncCode = code;
-    storageSet(KEY_SYNC, code);
-    lastRemoteTime = 0;
-    lastSentContent = null;
-    lastSentName = null;
-    closeSync();
-    await loadRemote(true);
-    startPolling();
-  }
+  // Nomor tab yang disinkron = tab yang sedang aktif (1, 2, 3, ...)
+  function tabNo() { return active + 1; }
 
   // Penanda status sinkron: '', 'saving', 'ok', 'error'
   function setSyncState(kind) {
     const el = document.getElementById('syncState');
     if (!el) return;
     el.classList.remove('ok', 'err');
-    if (!syncCode) { el.textContent = ''; return; }
+    if (!currentUser) { el.textContent = ''; return; }
     if (kind === 'saving') { el.textContent = 'Menyimpan...'; return; }
     if (kind === 'error') { el.textContent = 'Gagal sinkron ✗'; el.classList.add('err'); return; }
     const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -1320,37 +1204,101 @@
     el.classList.add('ok');
   }
 
+  function startApp() {
+    if (sb && currentUser) {
+      loadRemote(false);
+      startPolling();
+    } else {
+      setSyncState('');
+    }
+  }
+
+  function stopSync() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    lastRemoteTime = 0;
+    lastSentContent = null;
+    lastSentName = null;
+  }
+
+  async function initAuth() {
+    if (!sb) {
+      loginMsg.textContent = 'Tidak bisa terhubung ke server. Cek koneksi internet, lalu muat ulang.';
+      loginModal.classList.add('show');
+      return;
+    }
+    const { data } = await sb.auth.getSession();
+    const u = data && data.session && data.session.user;
+    if (u) {
+      currentUser = { id: u.id, email: u.email };
+      startApp();
+    } else {
+      loginModal.classList.add('show');
+      loginEmail.focus();
+    }
+  }
+
+  async function doLogin() {
+    if (!sb) return;
+    const email = loginEmail.value.trim();
+    const password = loginPass.value;
+    if (!email || !password) { loginMsg.textContent = 'Isi email dan password.'; return; }
+    loginMsg.textContent = 'Masuk...';
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) { loginMsg.textContent = 'Gagal masuk: ' + error.message; return; }
+    currentUser = { id: data.user.id, email: data.user.email };
+    loginPass.value = '';
+    loginMsg.textContent = '';
+    loginModal.classList.remove('show');
+    startApp();
+  }
+
+  async function doLogout() {
+    if (sb) await sb.auth.signOut();
+    currentUser = null;
+    stopSync();
+    setSyncState('');
+    loginPass.value = '';
+    loginMsg.textContent = 'Sudah keluar.';
+    loginModal.classList.add('show');
+    loginEmail.focus();
+  }
+
   async function pushRemote() {
-    if (!sb || !syncCode) return;
-    const key = syncKey();
+    if (!sb || !currentUser) return;
+    const no = tabNo();
     const content = ta.value;
     const name = safeName(nameEl.value);
-    const { data, error } = await sb.rpc('save_note', {
-      p_code: key,
-      p_name: name,
-      p_content: content
-    });
+    const { data, error } = await sb.from('catatan').upsert(
+      { owner: currentUser.id, tab_no: no, name: name, content: content, updated_at: new Date().toISOString() },
+      { onConflict: 'owner,tab_no' }
+    ).select('updated_at').single();
     if (error) { setSyncState('error'); flash('Gagal sinkron: ' + error.message); return; }
-    if (key !== syncKey()) return; // tab sudah pindah, jangan tulis ke state tab lain
+    if (no !== tabNo()) return; // tab sudah pindah, jangan tulis ke state tab lain
     lastSentContent = content;
     lastSentName = name;
-    lastRemoteTime = new Date(data).getTime();
+    lastRemoteTime = new Date(data.updated_at).getTime();
     setSyncState('ok');
   }
 
   async function loadRemote(firstTime) {
-    if (!sb || !syncCode) return;
-    const key = syncKey();
-    const { data, error } = await sb.rpc('get_note', { p_code: key });
-    if (key !== syncKey()) return; // tab sudah pindah
+    if (!sb || !currentUser) return;
+    const no = tabNo();
+    const { data: row, error } = await sb.from('catatan')
+      .select('name, content, updated_at')
+      .eq('owner', currentUser.id)
+      .eq('tab_no', no)
+      .maybeSingle();
+    if (no !== tabNo()) return; // tab sudah pindah
     if (error) { setSyncState('error'); flash('Gagal sinkron: ' + error.message); return; }
-    const row = data && data[0];
     if (!row) {
       await pushRemote();
       return;
     }
     if (firstTime && ta.value !== '' && ta.value !== row.content) {
-      if (!confirm('Kode ini sudah punya catatan. Ganti isi sekarang dengan catatan dari kode ini?')) {
+      if (!confirm('Tab ini sudah punya catatan di akun kamu. Ganti isi sekarang dengan catatan dari akun?')) {
         await pushRemote();
         return;
       }
@@ -1372,7 +1320,7 @@
   }
 
   function scheduleCloudSave() {
-    if (!sb || !syncCode) return;
+    if (!sb || !currentUser) return;
     setSyncState('saving');
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(async () => {
@@ -1395,30 +1343,15 @@
     }, 3000);
   }
 
-  document.getElementById('btnSyncSave').addEventListener('click', applySyncCode);
-  document.getElementById('btnSyncCancel').addEventListener('click', closeSync);
-  syncInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applySyncCode(); });
-  syncModal.addEventListener('click', (e) => { if (e.target === syncModal) closeSync(); });
+  document.getElementById('btnLogin').addEventListener('click', doLogin);
+  loginPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 
   loadTheme();
   loadLines();
   loadSaved();
   applyZoom(parseInt(storageGet(KEY_ZOOM) || '0', 10) || 0);
 
-  function startApp() {
-    if (sb && syncCode) {
-      loadRemote(false);
-      startPolling();
-    } else {
-      setSyncState('');
-    }
-  }
-
-  if (storageGet(KEY_PASS) && sessGet('catatan.unlocked') !== '1') {
-    showLock();
-  } else {
-    startApp();
-  }
+  initAuth();
 </script>
 </body>
 </html>
