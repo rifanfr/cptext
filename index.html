@@ -309,6 +309,11 @@
   .row button { flex: 1; }
   #syncMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
 
+  .histList { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+  .histItem { text-align: left; width: 100%; }
+  #lockModal { background: var(--bg); }
+  #lockModal .box h3 { font-size: 18px; }
+
   footer {
     display: flex;
     justify-content: space-between;
@@ -333,6 +338,11 @@
       <button data-act="save">Simpan <span class="key">Ctrl+S</span></button>
       <div class="sep"></div>
       <button data-act="sync">Kode sinkron...</button>
+      <div class="sep"></div>
+      <button data-act="downloadall">Unduh semua tab</button>
+      <button data-act="history">Riwayat versi...</button>
+      <button data-act="setpass">Kunci dengan password...</button>
+      <button data-act="clearpass">Hapus password</button>
     </div>
   </div>
   <div class="menu" data-menu="edit">
@@ -350,6 +360,7 @@
       <button data-act="pastePlain">Tempel tanpa format</button>
       <button data-act="dupline">Duplikat baris</button>
       <button data-act="wrapcode">Bungkus blok kode</button>
+      <button data-act="find">Cari dan ganti...</button>
       <div class="sep"></div>
       <button data-act="clear">Hapus semua isi</button>
     </div>
@@ -397,6 +408,27 @@
   </div>
 </div>
 
+<div id="lockModal" class="modal">
+  <div class="box">
+    <h3 id="lockTitle">Masukkan password</h3>
+    <input id="lockInput" type="password" autocomplete="current-password" placeholder="Password">
+    <div class="row">
+      <button id="btnLock">Buka</button>
+    </div>
+    <p id="lockMsg"></p>
+  </div>
+</div>
+
+<div id="histModal" class="modal">
+  <div class="box">
+    <h3>Riwayat versi</h3>
+    <div id="histList" class="histList"></div>
+    <div class="row">
+      <button id="btnHistClose">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   const root = document.documentElement;
@@ -416,6 +448,9 @@
   const KEY_ACTIVE = 'catatan.active';
   const KEY_THEME = 'catatan.theme';
   const KEY_LINES = 'catatan.lines';
+  const KEY_PASS = 'catatan.pass';
+  const HIST_MAX = 10;
+  const HIST_GAP = 60000;
 
   let lastLineCount = 0;
   let saveTimer = null;
@@ -427,6 +462,12 @@
   function storageSet(key, value) {
     try { localStorage.setItem(key, value); } catch (e) {}
   }
+  function sessGet(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function sessSet(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) {}
+  }
 
   // ---------- Tab ----------
   let tabs = [];
@@ -434,7 +475,7 @@
 
   function saveTabsNow() {
     if (!tabs[active]) return;
-    tabs[active] = { name: nameEl.value, text: ta.value };
+    tabs[active] = { ...tabs[active], name: nameEl.value, text: ta.value };
     storageSet(KEY_TABS, JSON.stringify(tabs));
     storageSet(KEY_ACTIVE, String(active));
   }
@@ -449,7 +490,11 @@
     let saved = null;
     try { saved = JSON.parse(storageGet(KEY_TABS) || 'null'); } catch (e) {}
     if (Array.isArray(saved) && saved.length) {
-      tabs = saved.map(t => ({ name: String(t.name || 'untitled.txt'), text: String(t.text || '') }));
+      tabs = saved.map(t => ({
+        name: String(t.name || 'untitled.txt'),
+        text: String(t.text || ''),
+        hist: Array.isArray(t.hist) ? t.hist : []
+      }));
     } else {
       // Pindahan dari versi sebelumnya (satu catatan)
       tabs = [{
@@ -472,6 +517,7 @@
       label.className = 'tabName';
       label.textContent = (i === active ? nameEl.value : t.name) || 'untitled.txt';
       label.addEventListener('click', () => switchTab(i));
+      label.addEventListener('dblclick', () => renameTab(i));
 
       const x = document.createElement('button');
       x.className = 'tabClose';
@@ -551,9 +597,66 @@
     if (sb && syncCode) loadRemote(false);
   }
 
+  function renameTab(i) {
+    const cur = (i === active) ? nameEl.value : tabs[i].name;
+    const n = prompt('Nama tab:', cur);
+    if (n === null) return;
+    const clean = n.trim() || 'untitled.txt';
+    if (i === active) {
+      nameEl.value = clean;
+      changed();
+    } else {
+      tabs[i] = { ...tabs[i], name: clean };
+      storageSet(KEY_TABS, JSON.stringify(tabs));
+      renderTabs();
+    }
+  }
+
+  // ---------- Riwayat versi (otomatis, minimal 1 menit sekali) ----------
+  function snapshotIfNeeded() {
+    const t = tabs[active];
+    if (!t || ta.value === '') return;
+    const h = t.hist || [];
+    const last = h[0];
+    const now = Date.now();
+    if (last && last.text === ta.value) return;
+    if (last && now - last.t < HIST_GAP) return;
+    tabs[active] = { ...t, hist: [{ t: now, text: ta.value }, ...h].slice(0, HIST_MAX) };
+  }
+
+  function openHistory() {
+    const list = document.getElementById('histList');
+    const items = (tabs[active] && tabs[active].hist) || [];
+    list.innerHTML = '';
+    if (!items.length) {
+      list.textContent = 'Belum ada riwayat. Riwayat dibuat otomatis saat kamu mengetik.';
+    }
+    items.forEach(h => {
+      const b = document.createElement('button');
+      b.className = 'histItem';
+      const jam = new Date(h.t).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+      const first = (h.text.split('\n')[0] || '').slice(0, 40);
+      b.textContent = jam + ' — ' + (first || '(kosong)');
+      b.addEventListener('click', () => restoreHistory(h));
+      list.appendChild(b);
+    });
+    document.getElementById('histModal').classList.add('show');
+  }
+
+  function restoreHistory(h) {
+    // Simpan dulu isi sekarang, supaya bisa kembali lagi
+    const t = tabs[active];
+    tabs[active] = { ...t, hist: [{ t: Date.now(), text: ta.value }, ...(t.hist || [])].slice(0, HIST_MAX) };
+    document.getElementById('histModal').classList.remove('show');
+    ta.value = h.text;
+    changed();
+    flash('Versi lama dipulihkan');
+  }
+
   function autosave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
+      snapshotIfNeeded();
       saveTabsNow();
       scheduleCloudSave();
     }, 300);
@@ -878,6 +981,97 @@
     }
   }
 
+  // ---------- Unduh semua tab ----------
+  function downloadAll() {
+    saveTabsNow();
+    const text = tabs.map(t => '=== ' + t.name + ' ===\n' + t.text).join('\n\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'semua-tab.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash('Semua tab diunduh (' + tabs.length + ' tab)');
+  }
+
+  // ---------- Cari dan ganti ----------
+  function findReplace() {
+    const q = prompt('Cari teks:');
+    if (!q) return;
+    let start = ta.value.indexOf(q, ta.selectionEnd);
+    if (start === -1) start = ta.value.indexOf(q);
+    if (start === -1) { flash('Tidak ketemu: ' + q); return; }
+    ta.focus();
+    ta.setSelectionRange(start, start + q.length);
+    const r = prompt('Ganti dengan (kosongkan kalau cuma mencari):');
+    if (!r) return;
+    const count = ta.value.split(q).length - 1;
+    if (!confirm('Ganti ' + count + ' kejadian?')) return;
+    ta.value = ta.value.split(q).join(r);
+    changed();
+    flash(count + ' kejadian diganti');
+  }
+
+  // ---------- Password (penghalang sederhana) ----------
+  function hashPass(p) {
+    let h = 5381;
+    const src = 'catatan-' + p;
+    for (let i = 0; i < src.length; i++) h = ((h << 5) + h + src.charCodeAt(i)) | 0;
+    return 'h' + (h >>> 0).toString(16);
+  }
+
+  function setPassword() {
+    const a = prompt('Buat password baru (minimal 6 karakter):');
+    if (!a) return;
+    if (a.length < 6) { flash('Password minimal 6 karakter'); return; }
+    const b = prompt('Ulangi password:');
+    if (a !== b) { flash('Password tidak sama'); return; }
+    storageSet(KEY_PASS, hashPass(a));
+    sessSet('catatan.unlocked', '1');
+    flash('Password dipasang');
+  }
+
+  function clearPassword() {
+    if (!storageGet(KEY_PASS)) { flash('Belum ada password'); return; }
+    if (!confirm('Hapus password? Halaman tidak akan dikunci lagi.')) return;
+    storageSet(KEY_PASS, '');
+    flash('Password dihapus');
+  }
+
+  const lockModal = document.getElementById('lockModal');
+  const lockInput = document.getElementById('lockInput');
+  const lockMsg = document.getElementById('lockMsg');
+
+  function showLock() {
+    lockModal.classList.add('show');
+    lockInput.value = '';
+    lockInput.focus();
+  }
+
+  function tryUnlock() {
+    if (hashPass(lockInput.value) === storageGet(KEY_PASS)) {
+      sessSet('catatan.unlocked', '1');
+      lockModal.classList.remove('show');
+      lockMsg.textContent = '';
+      startApp();
+    } else {
+      lockMsg.textContent = 'Password salah';
+      lockInput.select();
+    }
+  }
+
+  document.getElementById('btnLock').addEventListener('click', tryUnlock);
+  lockInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+  document.getElementById('btnHistClose').addEventListener('click', () => {
+    document.getElementById('histModal').classList.remove('show');
+  });
+  document.getElementById('histModal').addEventListener('click', (e) => {
+    if (e.target.id === 'histModal') e.target.classList.remove('show');
+  });
+
   // ---------- Fitur copas tambahan ----------
   function copyAll() {
     if (!ta.value) { flash('Tidak ada teks'); return; }
@@ -988,6 +1182,11 @@
       case 'pastePlain': pastePlain(); break;
       case 'dupline': duplicateLine(); break;
       case 'wrapcode': wrapCodeBlock(); break;
+      case 'downloadall': downloadAll(); break;
+      case 'history': openHistory(); break;
+      case 'find': findReplace(); break;
+      case 'setpass': setPassword(); break;
+      case 'clearpass': clearPassword(); break;
     }
   }
 
@@ -1206,11 +1405,19 @@
   loadSaved();
   applyZoom(parseInt(storageGet(KEY_ZOOM) || '0', 10) || 0);
 
-  if (sb && syncCode) {
-    loadRemote(false);
-    startPolling();
+  function startApp() {
+    if (sb && syncCode) {
+      loadRemote(false);
+      startPolling();
+    } else {
+      setSyncState('');
+    }
+  }
+
+  if (storageGet(KEY_PASS) && sessGet('catatan.unlocked') !== '1') {
+    showLock();
   } else {
-    setSyncState('');
+    startApp();
   }
 </script>
 </body>
