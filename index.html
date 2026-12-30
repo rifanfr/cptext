@@ -346,6 +346,11 @@
       <button data-act="paste">Tempel <span class="key">Ctrl+V</span></button>
       <div class="sep"></div>
       <button data-act="selectall">Pilih semua <span class="key">Ctrl+A</span></button>
+      <button data-act="copyall">Salin semua isi</button>
+      <button data-act="pastePlain">Tempel tanpa format</button>
+      <button data-act="dupline">Duplikat baris</button>
+      <button data-act="wrapcode">Bungkus blok kode</button>
+      <div class="sep"></div>
       <button data-act="clear">Hapus semua isi</button>
     </div>
   </div>
@@ -873,6 +878,69 @@
     }
   }
 
+  // ---------- Fitur copas tambahan ----------
+  function copyAll() {
+    if (!ta.value) { flash('Tidak ada teks'); return; }
+    copySelection(ta.value).then(ok => flash(ok ? 'Semua teks tersalin' : 'Gagal menyalin'));
+  }
+
+  // Membersihkan teks dari web: baris baru, spasi aneh, karakter tak terlihat, tab
+  function cleanText(t) {
+    return t
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u00A0\u2007\u202F]/g, ' ')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/\t/g, '  ');
+  }
+
+  function pastePlain() {
+    ta.focus();
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText()
+        .then(t => insertText(cleanText(t)))
+        .catch(() => flash('Tekan Ctrl+V untuk menempel'));
+    } else {
+      flash('Tekan Ctrl+V untuk menempel');
+    }
+  }
+
+  function duplicateLine() {
+    const s = ta.selectionStart;
+    const ls = s > 0 ? ta.value.lastIndexOf('\n', s - 1) + 1 : 0;
+    let le = ta.value.indexOf('\n', s);
+    if (le === -1) le = ta.value.length;
+    const line = ta.value.slice(ls, le);
+    ta.focus();
+    ta.setRangeText('\n' + line, le, le, 'end');
+    changed();
+  }
+
+  function wrapCodeBlock() {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s === e) { flash('Pilih teks dulu untuk dibungkus'); return; }
+    const sel = ta.value.slice(s, e);
+    ta.setRangeText('```\n' + sel + '\n```', s, e, 'end');
+    changed();
+  }
+
+  // Ketuk nomor baris untuk memilih seluruh baris itu
+  function selectLineAt(lineNo) {
+    const lines = ta.value.split('\n');
+    if (lineNo < 1 || lineNo > lines.length) return;
+    let start = 0;
+    for (let i = 0; i < lineNo - 1; i++) start += lines[i].length + 1;
+    const end = start + lines[lineNo - 1].length + (lineNo < lines.length ? 1 : 0);
+    ta.focus();
+    ta.setSelectionRange(start, end);
+  }
+
+  gutter.addEventListener('click', (e) => {
+    const lh = parseFloat(getComputedStyle(gutter).lineHeight) || 20;
+    const rect = gutter.getBoundingClientRect();
+    const y = e.clientY - rect.top - 8 + gutter.scrollTop; // 8px = padding atas
+    selectLineAt(Math.floor(y / lh) + 1);
+  });
+
   // ---------- Menu ----------
   function closeMenus() {
     document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open'));
@@ -916,6 +984,10 @@
       case 'zoomin': applyZoom(zoomStep + 1); break;
       case 'zoomout': applyZoom(zoomStep - 1); break;
       case 'zoomreset': applyZoom(0); break;
+      case 'copyall': copyAll(); break;
+      case 'pastePlain': pastePlain(); break;
+      case 'dupline': duplicateLine(); break;
+      case 'wrapcode': wrapCodeBlock(); break;
     }
   }
 
