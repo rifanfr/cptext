@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catatan Teks</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #222222;
+    --muted: #666666;
+    --line: #dddddd;
+    --gutter-bg: #f6f6f6;
+    --gutter-fg: #999999;
+    --btn-border: #cccccc;
+    --input-bg: #ffffff;
+    --hover: #e6e6e6;
+    --c: #6a9955;
+    --s: #a31515;
+    --n: #098658;
+    --k: #0000ff;
+    --p: #001080;
+    --t: #800000;
+    --a: #e50000;
+  }
+  :root[data-theme="dark"] {
+    --bg: #1e1e1e;
+    --fg: #d4d4d4;
+    --muted: #9a9a9a;
+    --line: #3a3a3a;
+    --gutter-bg: #252526;
+    --gutter-fg: #6e6e6e;
+    --btn-border: #4a4a4a;
+    --input-bg: #2a2a2a;
+    --hover: #3a3a3a;
+    --c: #6a9955;
+    --s: #ce9178;
+    --n: #b5cea8;
+    --k: #569cd6;
+    --p: #9cdcfe;
+    --t: #569cd6;
+    --a: #9cdcfe;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1e1e1e;
+      --fg: #d4d4d4;
+      --muted: #9a9a9a;
+      --line: #3a3a3a;
+      --gutter-bg: #252526;
+      --gutter-fg: #6e6e6e;
+      --btn-border: #4a4a4a;
+      --input-bg: #2a2a2a;
+      --hover: #3a3a3a;
+      --c: #6a9955;
+      --s: #ce9178;
+      --n: #b5cea8;
+      --k: #569cd6;
+      --p: #9cdcfe;
+      --t: #569cd6;
+      --a: #9cdcfe;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    color: var(--fg);
+    background: var(--bg);
+  }
+
+  /* ---------- Menu bar ---------- */
+  #menubar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    z-index: 5;
+  }
+  .menu { position: relative; }
+  .menuBtn {
+    background: transparent;
+    border: 0;
+    color: var(--fg);
+    padding: 6px 10px;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .menuBtn:hover { background: var(--hover); }
+  .menu.open > .menuBtn { background: var(--hover); }
+  .dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 230px;
+    flex-direction: column;
+    background: var(--bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    padding: 4px 0;
+  }
+  .menu.open .dropdown { display: flex; }
+  .dropdown button {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg);
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .dropdown button:hover { background: var(--hover); }
+  .dropdown .key { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .dropdown .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+
+  /* ---------- Tab ---------- */
+  #tabbar {
+    display: flex;
+    gap: 4px;
+    padding: 4px 6px 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 2px 2px 10px;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--gutter-bg);
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tab.active { background: var(--bg); color: var(--fg); }
+  .tabName {
+    cursor: pointer;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 6px 0;
+  }
+  .tabClose {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 0 6px;
+  }
+  .tabAdd {
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 2px 10px;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Nama file ---------- */
+  #filebar {
+    display: flex;
+    gap: 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+    align-items: center;
+  }
+  #filebar label { font-size: 13px; color: var(--muted); }
+  #name {
+    flex: 1;
+    min-width: 120px;
+    padding: 6px;
+    font-size: 14px;
+    background: var(--input-bg);
+    color: var(--fg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+  }
+
+  /* ---------- Editor ---------- */
+  .editor {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    font-family: Consolas, Menlo, monospace;
+    font-size: var(--fs, 14px);
+    line-height: var(--lh, 20px);
+  }
+  #gutter {
+    overflow: hidden;
+    padding: 8px 6px 8px 8px;
+    text-align: right;
+    color: var(--gutter-fg);
+    background: var(--gutter-bg);
+    border-right: 1px solid var(--line);
+    user-select: none;
+    white-space: pre;
+  }
+  #gutter.hidden { display: none; }
+  .codeWrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+  }
+  /* Lapisan warna di belakang */
+  #hl {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    margin: 0;
+    padding: 8px;
+    font: inherit;
+    line-height: var(--lh, 20px);
+    white-space: pre;
+    overflow: hidden;
+    color: var(--fg);
+    background: transparent;
+    pointer-events: none;
+    tab-size: 2;
+  }
+  /* Kotak tulis di depan, teksnya dibuat transparan agar warna dari lapisan belakang terlihat */
+  #text {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    outline: none;
+    resize: none;
+    padding: 8px;
+    font: inherit;
+    line-height: var(--lh, 20px);
+    white-space: pre;
+    overflow: auto;
+    tab-size: 2;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--fg);
+  }
+  #text::placeholder { color: var(--muted); }
+
+  .tk-c { color: var(--c); }
+  .tk-s { color: var(--s); }
+  .tk-n { color: var(--n); }
+  .tk-k { color: var(--k); }
+  .tk-p { color: var(--p); }
+  .tk-t { color: var(--t); }
+  .tk-a { color: var(--a); }
+
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 20;
+  }
+  .modal.show { display: flex; }
+  .box {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--btn-border);
+    border-radius: 8px;
+    padding: 16px;
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .box h3 { margin: 0 0 4px; font-size: 16px; }
+  .box input {
+    padding: 8px;
+    font-size: 14px;
+    background: var(--input-bg);
+    color: var(--fg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+  }
+  .box button {
+    padding: 8px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    background: var(--hover);
+    color: var(--fg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+  }
+  .row { display: flex; gap: 6px; }
+  .row button { flex: 1; }
+  #syncMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
+
+  .histList { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+  .histItem { text-align: left; width: 100%; }
+  #loginModal { background: var(--bg); }
+  #loginModal .box h3 { font-size: 18px; }
+  #loginMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
+  .dropdown button.account { flex-direction: column; gap: 2px; }
+  #userInfo { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  .box button:disabled { opacity: 0.6; cursor: default; }
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    vertical-align: -2px;
+    border: 2px solid var(--muted);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+  }
+  #syncState.ok { color: #2e8b57; }
+  #syncState.err { color: #d33; }
+</style>
+</head>
+<body>
+
+<nav id="menubar">
+  <div class="menu" data-menu="file">
+    <button class="menuBtn">File</button>
+    <div class="dropdown">
+      <button data-act="new"><span data-i18n="new">Tab baru</span> <span class="key">Ctrl+N</span></button>
+      <button data-act="open"><span data-i18n="open">Buka...</span> <span class="key">Ctrl+O</span></button>
+      <button data-act="save"><span data-i18n="save">Simpan</span> <span class="key">Ctrl+S</span></button>
+      <div class="sep"></div>
+      <button data-act="downloadall"><span data-i18n="downloadall">Unduh semua tab</span></button>
+      <button data-act="history"><span data-i18n="history">Riwayat versi...</span></button>
+      <div class="sep"></div>
+      <button data-act="logout" class="account"><span data-i18n="logout">Keluar</span><span id="userInfo" class="key"></span></button>
+    </div>
+  </div>
+  <div class="menu" data-menu="edit">
+    <button class="menuBtn">Edit</button>
+    <div class="dropdown">
+      <button data-act="undo"><span data-i18n="undo">Batalkan</span> <span class="key">Ctrl+Z</span></button>
+      <button data-act="redo"><span data-i18n="redo">Ulangi</span> <span class="key">Ctrl+Y</span></button>
+      <div class="sep"></div>
+      <button data-act="cut"><span data-i18n="cut">Potong</span> <span class="key">Ctrl+X</span></button>
+      <button data-act="copy"><span data-i18n="copy">Salin</span> <span class="key">Ctrl+C</span></button>
+      <button data-act="paste"><span data-i18n="paste">Tempel</span> <span class="key">Ctrl+V</span></button>
+      <div class="sep"></div>
+      <button data-act="selectall"><span data-i18n="selectall">Pilih semua</span> <span class="key">Ctrl+A</span></button>
+      <button data-act="copyall"><span data-i18n="copyall">Salin semua isi</span></button>
+      <button data-act="pastePlain"><span data-i18n="pastePlain">Tempel tanpa format</span></button>
+      <button data-act="dupline"><span data-i18n="dupline">Duplikat baris</span></button>
+      <button data-act="wrapcode"><span data-i18n="wrapcode">Bungkus blok kode</span></button>
+      <button data-act="find"><span data-i18n="find">Cari dan ganti...</span></button>
+      <div class="sep"></div>
+      <button data-act="clear"><span data-i18n="clear">Hapus semua isi</span></button>
+    </div>
+  </div>
+  <div class="menu" data-menu="view">
+    <button class="menuBtn" data-i18n="view">Tampilan</button>
+    <div class="dropdown">
+      <button data-act="theme"><span id="themeLabel">Mode gelap</span></button>
+      <button data-act="lines"><span id="linesLabel">Sembunyikan nomor baris</span></button>
+      <div class="sep"></div>
+      <button data-act="zoomin"><span data-i18n="zoomin">Perbesar teks</span></button>
+      <button data-act="zoomout"><span data-i18n="zoomout">Perkecil teks</span></button>
+      <button data-act="zoomreset"><span data-i18n="zoomreset">Ukuran teks normal</span></button>
+      <div class="sep"></div>
+      <button data-act="lang"><span data-i18n="switchLang">Language: English</span></button>
+    </div>
+  </div>
+</nav>
+
+<div id="tabbar"></div>
+
+<div id="filebar">
+  <label for="name" data-i18n="fileName">Nama file:</label>
+  <input id="name" type="text" value="untitled.txt" placeholder="nama-file.txt" spellcheck="false">
+</div>
+
+<div class="editor">
+  <div id="gutter">1</div>
+  <div class="codeWrap">
+    <pre id="hl" aria-hidden="true"></pre>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off" data-i18n-ph="placeholder" placeholder="Tulis atau paste teks / kode di sini..."></textarea>
+  </div>
+</div>
+
+<footer><span id="status">1 baris · 0 karakter</span><span id="syncState"></span></footer>
+<input id="fileInput" type="file" hidden>
+
+<div id="loginModal" class="modal">
+  <div class="box">
+    <h3 data-i18n="login">Masuk</h3>
+    <input id="loginEmail" type="email" placeholder="Email" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="row">
+      <button id="btnLogin" data-i18n="login">Masuk</button>
+    </div>
+    <p id="loginMsg"></p>
+  </div>
+</div>
+
+<div id="histModal" class="modal">
+  <div class="box">
+    <h3 data-i18n="histTitle">Riwayat versi</h3>
+    <div id="histList" class="histList"></div>
+    <div class="row">
+      <button id="btnHistClose" data-i18n="close">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const root = document.documentElement;
+  const ta = document.getElementById('text');
+  const hl = document.getElementById('hl');
+  const gutter = document.getElementById('gutter');
+  const nameEl = document.getElementById('name');
+  const statusEl = document.getElementById('status');
+  const fileInput = document.getElementById('fileInput');
+  const themeLabel = document.getElementById('themeLabel');
+  const linesLabel = document.getElementById('linesLabel');
+  const tabbar = document.getElementById('tabbar');
+
+  const KEY_TEXT = 'catatan.text';
+  const KEY_NAME = 'catatan.name';
+  const KEY_TABS = 'catatan.tabs';
+  const KEY_ACTIVE = 'catatan.active';
+  const KEY_THEME = 'catatan.theme';
+  const KEY_LINES = 'catatan.lines';
+  const HIST_MAX = 10;
+  const HIST_GAP = 60000;
+
+  // ---------- Bahasa ----------
+  const KEY_LANG = 'catatan.lang';
+  const I18N = {
+    id: {
+      new: 'Tab baru',
+      open: 'Buka...',
+      save: 'Simpan',
+      downloadall: 'Unduh semua tab',
+      history: 'Riwayat versi...',
+      undo: 'Batalkan',
+      redo: 'Ulangi',
+      cut: 'Potong',
+      copy: 'Salin',
+      paste: 'Tempel',
+      selectall: 'Pilih semua',
+      copyall: 'Salin semua isi',
+      pastePlain: 'Tempel tanpa format',
+      dupline: 'Duplikat baris',
+      wrapcode: 'Bungkus blok kode',
+      find: 'Cari dan ganti...',
+      clear: 'Hapus semua isi',
+      zoomin: 'Perbesar teks',
+      zoomout: 'Perkecil teks',
+      zoomreset: 'Ukuran teks normal',
+      logout: 'Keluar',
+      switchLang: 'Language: English',
+      view: 'Tampilan',
+      fileName: 'Nama file:',
+      login: 'Masuk',
+      histTitle: 'Riwayat versi',
+      close: 'Tutup',
+      placeholder: 'Tulis atau paste teks / kode di sini...',
+      closeTitle: 'Tutup tab',
+      newTitle: 'Tab baru',
+      confirmEmpty: 'Hapus isi tab ini?',
+      confirmClose: 'Tutup tab ini? Isinya akan hilang dari perangkat ini.',
+      tabName: 'Nama tab:',
+      noHist: 'Belum ada riwayat. Riwayat dibuat otomatis saat kamu mengetik.',
+      empty: '(kosong)',
+      restored: 'Versi lama dipulihkan',
+      saved: 'File disimpan: ',
+      pickCopy: 'Pilih teks dulu untuk disalin',
+      copied: 'Teks tersalin',
+      copyFail: 'Gagal menyalin',
+      pickCut: 'Pilih teks dulu untuk dipotong',
+      ctrlV: 'Tekan Ctrl+V untuk menempel',
+      confirmClear: 'Hapus semua isi teks?',
+      allDown: 'Semua tab diunduh',
+      findQ: 'Cari teks:',
+      notFound: 'Tidak ketemu: ',
+      replQ: 'Ganti dengan (kosongkan kalau cuma mencari):',
+      replace: 'Ganti',
+      replaced: 'diganti',
+      matches: 'kejadian',
+      noText: 'Tidak ada teks',
+      allCopied: 'Semua teks tersalin',
+      pickWrap: 'Pilih teks dulu untuk dibungkus',
+      unreadable: 'File tidak bisa dibaca.',
+      offline: 'Tidak bisa terhubung ke server. Cek koneksi internet, lalu muat ulang.',
+      need: 'Isi email dan password.',
+      loginFail: 'Gagal masuk',
+      loginNet: 'Gagal masuk. Cek koneksi internet.',
+      as: 'Masuk sebagai ',
+      out: 'Sudah keluar.',
+      syncFail: 'Gagal sinkron',
+      saving: 'Menyimpan...',
+      synced: 'Tersinkron',
+      replaceAcc: 'Tab ini sudah punya catatan di akun kamu. Ganti isi sekarang dengan catatan dari akun?',
+      updated: 'Diperbarui dari perangkat lain',
+      lines: 'baris',
+      chars: 'karakter',
+      light: 'Mode terang',
+      dark: 'Mode gelap',
+      hideLines: 'Sembunyikan nomor baris',
+      showLines: 'Tampilkan nomor baris',
+    },
+    en: {
+      new: 'New tab',
+      open: 'Open...',
+      save: 'Save',
+      downloadall: 'Download all tabs',
+      history: 'Version history...',
+      undo: 'Undo',
+      redo: 'Redo',
+      cut: 'Cut',
+      copy: 'Copy',
+      paste: 'Paste',
+      selectall: 'Select all',
+      copyall: 'Copy everything',
+      pastePlain: 'Paste as plain text',
+      dupline: 'Duplicate line',
+      wrapcode: 'Wrap in code block',
+      find: 'Find and replace...',
+      clear: 'Clear all',
+      zoomin: 'Zoom in',
+      zoomout: 'Zoom out',
+      zoomreset: 'Reset text size',
+      logout: 'Sign out',
+      switchLang: 'Bahasa: Indonesia',
+      view: 'View',
+      fileName: 'File name:',
+      login: 'Sign in',
+      histTitle: 'Version history',
+      close: 'Close',
+      placeholder: 'Type or paste text / code here...',
+      closeTitle: 'Close tab',
+      newTitle: 'New tab',
+      confirmEmpty: 'Clear this tab?',
+      confirmClose: 'Close this tab? Its content will be removed from this device.',
+      tabName: 'Tab name:',
+      noHist: 'No history yet. It is created automatically as you type.',
+      empty: '(empty)',
+      restored: 'Old version restored',
+      saved: 'File saved: ',
+      pickCopy: 'Select text to copy first',
+      copied: 'Text copied',
+      copyFail: 'Copy failed',
+      pickCut: 'Select text to cut first',
+      ctrlV: 'Press Ctrl+V to paste',
+      confirmClear: 'Clear all text?',
+      allDown: 'All tabs downloaded',
+      findQ: 'Find text:',
+      notFound: 'Not found: ',
+      replQ: 'Replace with (leave empty to only find):',
+      replace: 'Replace',
+      replaced: 'replaced',
+      matches: 'match(es)',
+      noText: 'No text',
+      allCopied: 'All text copied',
+      pickWrap: 'Select text to wrap first',
+      unreadable: 'Could not read the file.',
+      offline: 'Cannot reach the server. Check your connection, then reload.',
+      need: 'Enter email and password.',
+      loginFail: 'Sign-in failed',
+      loginNet: 'Sign-in failed. Check your connection.',
+      as: 'Signed in as ',
+      out: 'Signed out.',
+      syncFail: 'Sync failed',
+      saving: 'Saving...',
+      synced: 'Synced',
+      replaceAcc: 'This tab already has a note in your account. Replace the current content with it?',
+      updated: 'Updated from another device',
+      lines: 'lines',
+      chars: 'characters',
+      light: 'Light mode',
+      dark: 'Dark mode',
+      hideLines: 'Hide line numbers',
+      showLines: 'Show line numbers',
+    }
+  };
+  let lang = 'id';
+  try { if (localStorage.getItem(KEY_LANG) === 'en') lang = 'en'; } catch (e) {}
+  function tr(key) { return I18N[lang][key]; }
+  function locale() { return lang === 'en' ? 'en-GB' : 'id-ID'; }
+
+  function applyLang(next) {
+    lang = next;
+    storageSet(KEY_LANG, lang);
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
+    themeLabel.textContent = isDarkNow() ? tr('light') : tr('dark');
+    linesLabel.textContent = gutter.classList.contains('hidden') ? tr('showLines') : tr('hideLines');
+    loginMsg.textContent = '';
+    if (currentUser && !cloudTimer) setSyncState(document.getElementById('syncState').classList.contains('err') ? 'error' : 'ok');
+    updateView();
+  }
+
+  let lastLineCount = 0;
+  let saveTimer = null;
+
+  // ---------- Penyimpanan lokal ----------
+  function storageGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storageSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+  function sessGet(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function sessSet(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) {}
+  }
+
+  // ---------- Tab ----------
+  let tabs = [];
+  let active = 0;
+
+  function saveTabsNow() {
+    if (!tabs[active]) return;
+    tabs[active] = { ...tabs[active], name: nameEl.value, text: ta.value };
+    storageSet(KEY_TABS, JSON.stringify(tabs));
+    storageSet(KEY_ACTIVE, String(active));
+  }
+
+  function loadTabIntoEditor() {
+    const t = tabs[active];
+    ta.value = t.text;
+    nameEl.value = t.name;
+  }
+
+  function loadSaved() {
+    let saved = null;
+    try { saved = JSON.parse(storageGet(KEY_TABS) || 'null'); } catch (e) {}
+    if (Array.isArray(saved) && saved.length) {
+      tabs = saved.map(t => ({
+        name: String(t.name || 'untitled.txt'),
+        text: String(t.text || ''),
+        hist: Array.isArray(t.hist) ? t.hist : []
+      }));
+    } else {
+      // Pindahan dari versi sebelumnya (satu catatan)
+      tabs = [{
+        name: storageGet(KEY_NAME) || 'untitled.txt',
+        text: storageGet(KEY_TEXT) || ''
+      }];
+    }
+    const idx = parseInt(storageGet(KEY_ACTIVE) || '0', 10);
+    active = (idx >= 0 && idx < tabs.length) ? idx : 0;
+    loadTabIntoEditor();
+  }
+
+  function renderTabs() {
+    tabbar.innerHTML = '';
+    tabs.forEach((t, i) => {
+      const box = document.createElement('div');
+      box.className = 'tab' + (i === active ? ' active' : '');
+
+      const label = document.createElement('span');
+      label.className = 'tabName';
+      label.textContent = (i === active ? nameEl.value : t.name) || 'untitled.txt';
+      label.addEventListener('click', () => switchTab(i));
+      label.addEventListener('dblclick', () => renameTab(i));
+
+      const x = document.createElement('button');
+      x.className = 'tabClose';
+      x.textContent = '×';
+      x.title = tr('closeTitle');
+      x.addEventListener('click', (e) => { e.stopPropagation(); closeTab(i); });
+
+      box.append(label, x);
+      tabbar.appendChild(box);
+    });
+
+    const plus = document.createElement('button');
+    plus.className = 'tabAdd';
+    plus.textContent = '+';
+    plus.title = tr('newTitle');
+    plus.addEventListener('click', newTab);
+    tabbar.appendChild(plus);
+  }
+
+  function flushCloud() {
+    if (!cloudTimer) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    if (ta.value !== lastSentContent || safeName(nameEl.value) !== lastSentName) {
+      pushRemote();
+    }
+  }
+
+  function switchTab(i) {
+    if (i === active || !tabs[i]) return;
+    saveTabsNow();
+    flushCloud();
+    active = i;
+    loadTabIntoEditor();
+    saveTabsNow();
+    lastRemoteTime = 0;
+    lastSentContent = null;
+    lastSentName = null;
+    updateView();
+    if (sb && currentUser) loadRemote(false);
+  }
+
+  function newTab() {
+    saveTabsNow();
+    flushCloud();
+    tabs.push({ name: 'untitled.txt', text: '' });
+    switchTab(tabs.length - 1);
+  }
+
+  function closeTab(i) {
+    if (!tabs[i]) return;
+    const content = (i === active) ? ta.value : tabs[i].text;
+    if (tabs.length === 1) {
+      if (content.length === 0 || confirm(tr('confirmEmpty'))) {
+        ta.value = '';
+        nameEl.value = 'untitled.txt';
+        changed();
+      }
+      return;
+    }
+    if (content.length > 0 && !confirm(tr('confirmClose'))) return;
+
+    clearTimeout(saveTimer);
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+
+    tabs.splice(i, 1);
+    if (i < active) active--;
+    else if (i === active) active = Math.min(i, tabs.length - 1);
+
+    loadTabIntoEditor();
+    saveTabsNow();
+    lastRemoteTime = 0;
+    lastSentContent = null;
+    lastSentName = null;
+    updateView();
+    if (sb && currentUser) loadRemote(false);
+  }
+
+  function renameTab(i) {
+    const cur = (i === active) ? nameEl.value : tabs[i].name;
+    const n = prompt(tr('tabName'), cur);
+    if (n === null) return;
+    const clean = n.trim() || 'untitled.txt';
+    if (i === active) {
+      nameEl.value = clean;
+      changed();
+    } else {
+      tabs[i] = { ...tabs[i], name: clean };
+      storageSet(KEY_TABS, JSON.stringify(tabs));
+      renderTabs();
+    }
+  }
+
+  // ---------- Riwayat versi (otomatis, minimal 1 menit sekali) ----------
+  function snapshotIfNeeded() {
+    const t = tabs[active];
+    if (!t || ta.value === '') return;
+    const h = t.hist || [];
+    const last = h[0];
+    const now = Date.now();
+    if (last && last.text === ta.value) return;
+    if (last && now - last.t < HIST_GAP) return;
+    tabs[active] = { ...t, hist: [{ t: now, text: ta.value }, ...h].slice(0, HIST_MAX) };
+  }
+
+  function openHistory() {
+    const list = document.getElementById('histList');
+    const items = (tabs[active] && tabs[active].hist) || [];
+    list.innerHTML = '';
+    if (!items.length) {
+      list.textContent = tr('noHist');
+    }
+    items.forEach(h => {
+      const b = document.createElement('button');
+      b.className = 'histItem';
+      const jam = new Date(h.t).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
+      const first = (h.text.split('\n')[0] || '').slice(0, 40);
+      b.textContent = jam + ' — ' + (first || tr('empty'));
+      b.addEventListener('click', () => restoreHistory(h));
+      list.appendChild(b);
+    });
+    document.getElementById('histModal').classList.add('show');
+  }
+
+  function restoreHistory(h) {
+    // Simpan dulu isi sekarang, supaya bisa kembali lagi
+    const t = tabs[active];
+    tabs[active] = { ...t, hist: [{ t: Date.now(), text: ta.value }, ...(t.hist || [])].slice(0, HIST_MAX) };
+    document.getElementById('histModal').classList.remove('show');
+    ta.value = h.text;
+    changed();
+    flash(tr('restored'));
+  }
+
+  function autosave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      snapshotIfNeeded();
+      saveTabsNow();
+      scheduleCloudSave();
+    }, 300);
+  }
+
+  // ---------- Ukuran teks ----------
+  const KEY_ZOOM = 'catatan.zoom';
+  let zoomStep = 0;
+
+  function applyZoom(step) {
+    zoomStep = Math.max(-3, Math.min(8, step));
+    const fs = 14 + zoomStep * 2;
+    const lh = Math.round(fs * 1.43);
+    root.style.setProperty('--fs', fs + 'px');
+    root.style.setProperty('--lh', lh + 'px');
+    storageSet(KEY_ZOOM, String(zoomStep));
+    lastLineCount = 0; // paksa nomor baris dihitung ulang
+    updateView();
+  }
+
+  // ---------- Tema terang / gelap ----------
+  function isDarkNow() {
+    const t = root.getAttribute('data-theme');
+    if (t) return t === 'dark';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function applyTheme(theme) {
+    root.setAttribute('data-theme', theme);
+    themeLabel.textContent = theme === 'dark' ? tr('light') : tr('dark');
+  }
+
+  function toggleTheme() {
+    const next = isDarkNow() ? 'light' : 'dark';
+    applyTheme(next);
+    storageSet(KEY_THEME, next);
+  }
+
+  function loadTheme() {
+    const saved = storageGet(KEY_THEME);
+    if (saved === 'light' || saved === 'dark') {
+      applyTheme(saved);
+    } else {
+      themeLabel.textContent = isDarkNow() ? tr('light') : tr('dark');
+    }
+  }
+
+  // ---------- Nomor baris ----------
+  function setLinesVisible(visible) {
+    gutter.classList.toggle('hidden', !visible);
+    linesLabel.textContent = visible ? tr('hideLines') : tr('showLines');
+    storageSet(KEY_LINES, visible ? '1' : '0');
+  }
+
+  function loadLines() {
+    setLinesVisible(storageGet(KEY_LINES) !== '0');
+  }
+
+  // ---------- Pewarnaan kode ----------
+  const JS_KW = 'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of true false null undefined NaN';
+  const TS_KW = JS_KW + ' interface type enum implements public private protected readonly as from declare namespace abstract keyof any unknown never';
+  const PY_KW = 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None self';
+  const KT_KW = 'as break class continue do else false for fun if in interface is null object package return super this throw true try typealias val var when while data sealed override open suspend companion init by constructor import';
+  const RS_KW = 'as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn';
+
+  function kwRule(list) {
+    return new RegExp('\\b(?:' + list.trim().split(/\s+/).join('|') + ')\\b');
+  }
+
+  const STR_DQ = /"(?:\\.|[^"\\\n])*"/;
+
+  function rulesFor(lang) {
+    switch (lang) {
+      case 'js':
+        return [
+          ['c', /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
+          ['s', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
+          ['n', /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/],
+          ['k', kwRule(JS_KW)],
+        ];
+      case 'ts':
+        return [
+          ['c', /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
+          ['s', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
+          ['n', /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/],
+          ['k', kwRule(TS_KW)],
+        ];
+      case 'json':
+        return [
+          ['p', /"(?:\\.|[^"\\\n])*"(?=\s*:)/],
+          ['s', STR_DQ],
+          ['n', /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/],
+          ['k', /\b(?:true|false|null)\b/],
+        ];
+      case 'html':
+        return [
+          ['c', /<!--[\s\S]*?-->/],
+          ['s', /"[^"]*"|'[^']*'/],
+          ['t', /<\/?[A-Za-z][\w:-]*|\/?>|<!DOCTYPE[^>]*>/],
+          ['a', /(?<=\s)[\w:-]+(?==)/],
+        ];
+      case 'css':
+        return [
+          ['c', /\/\*[\s\S]*?\*\//],
+          ['s', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
+          ['n', /#[0-9a-fA-F]{3,8}\b|(?<![\w-])-?\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|s|ms)?/],
+          ['p', /[\w-]+(?=\s*:)/],
+          ['k', /@[\w-]+/],
+        ];
+      case 'python':
+        return [
+          ['c', /#[^\n]*/],
+          ['s', /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
+          ['p', /@[A-Za-z_]\w*/],
+          ['n', /\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?)\b/],
+          ['k', kwRule(PY_KW)],
+        ];
+      case 'kotlin':
+        return [
+          ['c', /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
+          ['s', /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/],
+          ['n', /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)[LlFf]?\b/],
+          ['k', kwRule(KT_KW)],
+        ];
+      case 'rust':
+        return [
+          ['c', /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
+          ['s', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'/],
+          ['n', /\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?)(?:u8|u16|u32|u64|usize|i8|i16|i32|i64|isize|f32|f64)?\b/],
+          ['k', kwRule(RS_KW)],
+        ];
+      default:
+        return [];
+    }
+  }
+
+  const EXT_LANG = {
+    js: 'js', mjs: 'js', cjs: 'js', jsx: 'js',
+    ts: 'ts', tsx: 'ts',
+    json: 'json',
+    html: 'html', htm: 'html', xml: 'html', svg: 'html',
+    css: 'css',
+    py: 'python', pyw: 'python',
+    kt: 'kotlin', kts: 'kotlin',
+    rs: 'rust',
+  };
+
+  function langFor(name) {
+    const m = /\.([A-Za-z0-9]+)$/.exec(name || '');
+    return m ? (EXT_LANG[m[1].toLowerCase()] || '') : '';
+  }
+
+  const rulesCache = {};
+  function combinedFor(lang) {
+    if (!rulesCache[lang]) {
+      const rules = rulesFor(lang);
+      const re = rules.length
+        ? new RegExp(rules.map(r => '(' + r[1].source + ')').join('|'), 'g')
+        : null;
+      rulesCache[lang] = { rules, re };
+    }
+    return rulesCache[lang];
+  }
+
+  function esc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function highlight(code, lang) {
+    const { rules, re } = combinedFor(lang);
+    if (!re) return esc(code);
+    re.lastIndex = 0;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(code)) !== null) {
+      if (m[0] === '') { re.lastIndex++; continue; }
+      let idx = -1;
+      for (let i = 0; i < rules.length; i++) {
+        if (m[i + 1] !== undefined) { idx = i; break; }
+      }
+      out += esc(code.slice(last, m.index));
+      const type = idx >= 0 ? rules[idx][0] : '';
+      out += type ? '<span class="tk-' + type + '">' + esc(m[0]) + '</span>' : esc(m[0]);
+      last = m.index + m[0].length;
+    }
+    out += esc(code.slice(last));
+    return out;
+  }
+
+  function renderHighlight() {
+    hl.innerHTML = highlight(ta.value, langFor(nameEl.value)) + ' ';
+    hl.scrollTop = ta.scrollTop;
+    hl.scrollLeft = ta.scrollLeft;
+  }
+
+  // ---------- Tampilan editor ----------
+  function updateView() {
+    const lines = ta.value.split('\n').length;
+    if (lines !== lastLineCount) {
+      let nums = '';
+      for (let i = 1; i <= lines; i++) nums += i + '\n';
+      gutter.textContent = nums.trimEnd();
+      lastLineCount = lines;
+    }
+    renderHighlight();
+    renderTabs();
+    statusEl.textContent = lines + ' ' + tr('lines') + ' · ' + ta.value.length + ' ' + tr('chars');
+  }
+
+  function flash(msg) {
+    statusEl.textContent = msg;
+    setTimeout(updateView, 1500);
+  }
+
+  function changed() {
+    updateView();
+    autosave();
+  }
+
+  function insertText(text) {
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    ta.setRangeText(text, s, e, 'end');
+    changed();
+  }
+
+  // ---------- File ----------
+  function safeName(name) {
+    const cleaned = (name || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+    return cleaned || 'untitled.txt';
+  }
+
+  function saveFile() {
+    const filename = safeName(nameEl.value);
+    nameEl.value = filename;
+    const blob = new Blob([ta.value], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    autosave();
+    renderHighlight();
+    flash(tr('saved') + filename);
+  }
+
+  // ---------- Edit ----------
+  function fallbackCopy(text) {
+    const probe = document.createElement('textarea');
+    probe.value = text;
+    probe.setAttribute('readonly', '');
+    probe.style.position = 'fixed';
+    probe.style.opacity = '0';
+    document.body.appendChild(probe);
+    probe.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    probe.remove();
+    return ok;
+  }
+
+  function copySelection(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function copySelected() {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s === e) { flash(tr('pickCopy')); return; }
+    copySelection(ta.value.slice(s, e)).then(ok => flash(ok ? tr('copied') : tr('copyFail')));
+  }
+
+  function cutSelected() {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s === e) { flash(tr('pickCut')); return; }
+    const selected = ta.value.slice(s, e);
+    copySelection(selected).then(() => {
+      ta.setRangeText('', s, e, 'end');
+      changed();
+    });
+  }
+
+  function pasteText() {
+    ta.focus();
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText()
+        .then(t => insertText(t))
+        .catch(() => flash(tr('ctrlV')));
+    } else {
+      flash(tr('ctrlV'));
+    }
+  }
+
+  function undoEdit() {
+    ta.focus();
+    document.execCommand('undo');
+    changed();
+  }
+
+  function redoEdit() {
+    ta.focus();
+    document.execCommand('redo');
+    changed();
+  }
+
+  function selectAll() {
+    ta.focus();
+    ta.select();
+  }
+
+  function clearAll() {
+    if (ta.value.length === 0 || confirm(tr('confirmClear'))) {
+      ta.value = '';
+      changed();
+    }
+  }
+
+  // ---------- Unduh semua tab ----------
+  function downloadAll() {
+    saveTabsNow();
+    const text = tabs.map(t => '=== ' + t.name + ' ===\n' + t.text).join('\n\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'semua-tab.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash(tr('allDown') + ' (' + tabs.length + ' tab)');
+  }
+
+  // ---------- Cari dan ganti ----------
+  function findReplace() {
+    const q = prompt(tr('findQ'));
+    if (!q) return;
+    let start = ta.value.indexOf(q, ta.selectionEnd);
+    if (start === -1) start = ta.value.indexOf(q);
+    if (start === -1) { flash(tr('notFound') + q); return; }
+    ta.focus();
+    ta.setSelectionRange(start, start + q.length);
+    const r = prompt(tr('replQ'));
+    if (!r) return;
+    const count = ta.value.split(q).length - 1;
+    if (!confirm(tr('replace') + ' ' + count + ' ' + tr('matches') + '?')) return;
+    ta.value = ta.value.split(q).join(r);
+    changed();
+    flash(count + ' ' + tr('matches') + ' ' + tr('replaced'));
+  }
+
+  document.getElementById('btnHistClose').addEventListener('click', () => {
+    document.getElementById('histModal').classList.remove('show');
+  });
+  document.getElementById('histModal').addEventListener('click', (e) => {
+    if (e.target.id === 'histModal') e.target.classList.remove('show');
+  });
+
+  // ---------- Fitur copas tambahan ----------
+  function copyAll() {
+    if (!ta.value) { flash(tr('noText')); return; }
+    copySelection(ta.value).then(ok => flash(ok ? tr('allCopied') : tr('copyFail')));
+  }
+
+  // Membersihkan teks dari web: baris baru, spasi aneh, karakter tak terlihat, tab
+  function cleanText(t) {
+    return t
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u00A0\u2007\u202F]/g, ' ')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/\t/g, '  ');
+  }
+
+  function pastePlain() {
+    ta.focus();
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText()
+        .then(t => insertText(cleanText(t)))
+        .catch(() => flash(tr('ctrlV')));
+    } else {
+      flash(tr('ctrlV'));
+    }
+  }
+
+  function duplicateLine() {
+    const s = ta.selectionStart;
+    const ls = s > 0 ? ta.value.lastIndexOf('\n', s - 1) + 1 : 0;
+    let le = ta.value.indexOf('\n', s);
+    if (le === -1) le = ta.value.length;
+    const line = ta.value.slice(ls, le);
+    ta.focus();
+    ta.setRangeText('\n' + line, le, le, 'end');
+    changed();
+  }
+
+  function wrapCodeBlock() {
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    if (s === e) { flash(tr('pickWrap')); return; }
+    const sel = ta.value.slice(s, e);
+    ta.setRangeText('```\n' + sel + '\n```', s, e, 'end');
+    changed();
+  }
+
+  // Ketuk nomor baris untuk memilih seluruh baris itu
+  function selectLineAt(lineNo) {
+    const lines = ta.value.split('\n');
+    if (lineNo < 1 || lineNo > lines.length) return;
+    let start = 0;
+    for (let i = 0; i < lineNo - 1; i++) start += lines[i].length + 1;
+    const end = start + lines[lineNo - 1].length + (lineNo < lines.length ? 1 : 0);
+    ta.focus();
+    ta.setSelectionRange(start, end);
+  }
+
+  gutter.addEventListener('click', (e) => {
+    const lh = parseFloat(getComputedStyle(gutter).lineHeight) || 20;
+    const rect = gutter.getBoundingClientRect();
+    const y = e.clientY - rect.top - 8 + gutter.scrollTop; // 8px = padding atas
+    selectLineAt(Math.floor(y / lh) + 1);
+  });
+
+  // ---------- Menu ----------
+  function closeMenus() {
+    document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open'));
+  }
+
+  document.querySelectorAll('.menuBtn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = btn.parentElement;
+      const wasOpen = menu.classList.contains('open');
+      closeMenus();
+      if (!wasOpen) menu.classList.add('open');
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-act]');
+    if (item) {
+      closeMenus();
+      runAction(item.getAttribute('data-act'));
+      return;
+    }
+    if (!e.target.closest('.menu')) closeMenus();
+  });
+
+  function runAction(act) {
+    switch (act) {
+      case 'new': newTab(); break;
+      case 'open': fileInput.click(); break;
+      case 'save': saveFile(); break;
+      case 'undo': undoEdit(); break;
+      case 'redo': redoEdit(); break;
+      case 'cut': cutSelected(); break;
+      case 'copy': copySelected(); break;
+      case 'paste': pasteText(); break;
+      case 'selectall': selectAll(); break;
+      case 'clear': clearAll(); break;
+      case 'theme': toggleTheme(); break;
+      case 'lang': applyLang(lang === 'id' ? 'en' : 'id'); break;
+      case 'logout': doLogout(); break;
+      case 'lines': setLinesVisible(gutter.classList.contains('hidden')); break;
+      case 'zoomin': applyZoom(zoomStep + 1); break;
+      case 'zoomout': applyZoom(zoomStep - 1); break;
+      case 'zoomreset': applyZoom(0); break;
+      case 'copyall': copyAll(); break;
+      case 'pastePlain': pastePlain(); break;
+      case 'dupline': duplicateLine(); break;
+      case 'wrapcode': wrapCodeBlock(); break;
+      case 'downloadall': downloadAll(); break;
+      case 'history': openHistory(); break;
+      case 'find': findReplace(); break;
+    }
+  }
+
+  // ---------- Buka file ----------
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      ta.value = reader.result;
+      nameEl.value = file.name;
+      changed();
+    };
+    reader.onerror = () => alert(tr('unreadable'));
+    reader.readAsText(file);
+    fileInput.value = '';
+  });
+
+  // ---------- Event editor ----------
+  ta.addEventListener('input', changed);
+  ta.addEventListener('scroll', () => {
+    gutter.scrollTop = ta.scrollTop;
+    hl.scrollTop = ta.scrollTop;
+    hl.scrollLeft = ta.scrollLeft;
+  });
+  nameEl.addEventListener('input', () => {
+    renderHighlight();
+    renderTabs();
+    autosave();
+  });
+
+  // Tab menyisipkan dua spasi, bukan pindah fokus
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      insertText('  ');
+    }
+  });
+
+  // Pintasan keyboard
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); saveFile(); }
+    else if (k === 'o') { e.preventDefault(); fileInput.click(); }
+    else if (k === 'n') { e.preventDefault(); newTab(); }
+  });
+
+  // ---------- Akun (login email) & sinkron ----------
+  const SUPABASE_URL = 'https://qwzwococvixcjtzkozye.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_hwfHkCsV7fwKilO9BSXhCQ_7plDppQ_';
+  const sb = (window.supabase && window.supabase.createClient)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+  let currentUser = null; // { id, email } setelah login
+  let lastRemoteTime = 0;
+  let lastSentContent = null;
+  let lastSentName = null;
+  let cloudTimer = null;
+  let pollTimer = null;
+
+  const loginModal = document.getElementById('loginModal');
+  const loginEmail = document.getElementById('loginEmail');
+  const loginPass = document.getElementById('loginPass');
+  const loginMsg = document.getElementById('loginMsg');
+
+  // Nomor tab yang disinkron = tab yang sedang aktif (1, 2, 3, ...)
+  function tabNo() { return active + 1; }
+
+  // Penanda status sinkron: '', 'saving', 'ok', 'error'
+  function setSyncState(kind) {
+    const el = document.getElementById('syncState');
+    if (!el) return;
+    el.classList.remove('ok', 'err');
+    if (!currentUser) { el.textContent = ''; return; }
+    if (kind === 'saving') { el.textContent = tr('saving'); return; }
+    if (kind === 'error') { el.textContent = tr('syncFail') + ' ✗'; el.classList.add('err'); return; }
+    const jam = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    el.textContent = tr('synced') + ' ✓ ' + jam;
+    el.classList.add('ok');
+  }
+
+  function startApp() {
+    if (sb && currentUser) {
+      loadRemote(false);
+      startPolling();
+    } else {
+      setSyncState('');
+    }
+  }
+
+  function stopSync() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    lastRemoteTime = 0;
+    lastSentContent = null;
+    lastSentName = null;
+  }
+
+  async function initAuth() {
+    if (!sb) {
+      loginMsg.textContent = tr('offline');
+      loginModal.classList.add('show');
+      return;
+    }
+    const { data } = await sb.auth.getSession();
+    const u = data && data.session && data.session.user;
+    if (u) {
+      currentUser = { id: u.id, email: u.email };
+      showUser();
+      startApp();
+    } else {
+      loginModal.classList.add('show');
+      loginEmail.focus();
+    }
+  }
+
+  function showUser() {
+    const el = document.getElementById('userInfo');
+    if (el) el.textContent = currentUser ? currentUser.email : '';
+  }
+
+  async function doLogin() {
+    if (!sb) return;
+    const email = loginEmail.value.trim();
+    const password = loginPass.value;
+    if (!email || !password) { loginMsg.textContent = tr('need'); return; }
+    const btn = document.getElementById('btnLogin');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>' + tr('login') + '...';
+    loginMsg.textContent = '';
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { loginMsg.textContent = tr('loginFail') + ': ' + error.message; return; }
+      currentUser = { id: data.user.id, email: data.user.email };
+      loginPass.value = '';
+      loginModal.classList.remove('show');
+      showUser();
+      startApp();
+      flash(tr('as') + currentUser.email);
+    } catch (e) {
+      loginMsg.textContent = tr('loginNet');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = tr('login');
+    }
+  }
+
+  async function doLogout() {
+    if (sb) await sb.auth.signOut();
+    currentUser = null;
+    showUser();
+    stopSync();
+    setSyncState('');
+    loginPass.value = '';
+    loginMsg.textContent = tr('out');
+    loginModal.classList.add('show');
+    loginEmail.focus();
+  }
+
+  async function pushRemote() {
+    if (!sb || !currentUser) return;
+    const no = tabNo();
+    const content = ta.value;
+    const name = safeName(nameEl.value);
+    const { data, error } = await sb.from('catatan').upsert(
+      { owner: currentUser.id, tab_no: no, name: name, content: content, updated_at: new Date().toISOString() },
+      { onConflict: 'owner,tab_no' }
+    ).select('updated_at').single();
+    if (error) { setSyncState('error'); flash(tr('syncFail') + ': ' + error.message); return; }
+    if (no !== tabNo()) return; // tab sudah pindah, jangan tulis ke state tab lain
+    lastSentContent = content;
+    lastSentName = name;
+    lastRemoteTime = new Date(data.updated_at).getTime();
+    setSyncState('ok');
+  }
+
+  async function loadRemote(firstTime) {
+    if (!sb || !currentUser) return;
+    const no = tabNo();
+    const { data: row, error } = await sb.from('catatan')
+      .select('name, content, updated_at')
+      .eq('owner', currentUser.id)
+      .eq('tab_no', no)
+      .maybeSingle();
+    if (no !== tabNo()) return; // tab sudah pindah
+    if (error) { setSyncState('error'); flash(tr('syncFail') + ': ' + error.message); return; }
+    if (!row) {
+      await pushRemote();
+      return;
+    }
+    if (firstTime && ta.value !== '' && ta.value !== row.content) {
+      if (!confirm(tr('replaceAcc'))) {
+        await pushRemote();
+        return;
+      }
+    }
+    const remoteTime = new Date(row.updated_at).getTime();
+    setSyncState('ok');
+    if (firstTime || remoteTime > lastRemoteTime) {
+      lastRemoteTime = remoteTime;
+      if (ta.value !== row.content || nameEl.value !== row.name) {
+        ta.value = row.content;
+        nameEl.value = row.name;
+        lastSentContent = row.content;
+        lastSentName = row.name;
+        updateView();
+        autosave();
+        flash(tr('updated'));
+      }
+    }
+  }
+
+  function scheduleCloudSave() {
+    if (!sb || !currentUser) return;
+    setSyncState('saving');
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(async () => {
+      cloudTimer = null;
+      if (ta.value !== lastSentContent || safeName(nameEl.value) !== lastSentName) {
+        await pushRemote();
+      } else {
+        setSyncState('ok');
+      }
+    }, 800);
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      // Jangan timpa saat kamu sedang mengetik, atau saat ada perubahan yang belum terkirim
+      if (document.activeElement === ta) return;
+      if (cloudTimer) return;
+      loadRemote(false);
+    }, 3000);
+  }
+
+  document.getElementById('btnLogin').addEventListener('click', doLogin);
+  loginPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+  loadTheme();
+  loadLines();
+  loadSaved();
+  applyZoom(parseInt(storageGet(KEY_ZOOM) || '0', 10) || 0);
+
+  applyLang(lang);
+  initAuth();
+</script>
+</body>
+</html>
