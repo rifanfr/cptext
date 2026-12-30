@@ -314,6 +314,20 @@
   #loginModal { background: var(--bg); }
   #loginModal .box h3 { font-size: 18px; }
   #loginMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
+  #userInfo { font-size: 12px; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .box button:disabled { opacity: 0.6; cursor: default; }
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    vertical-align: -2px;
+    border: 2px solid var(--muted);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   footer {
     display: flex;
@@ -382,6 +396,7 @@
 <div id="filebar">
   <label for="name">Nama file:</label>
   <input id="name" type="text" value="untitled.txt" placeholder="nama-file.txt" spellcheck="false">
+  <span id="userInfo"></span>
 </div>
 
 <div class="editor">
@@ -1233,6 +1248,7 @@
     const u = data && data.session && data.session.user;
     if (u) {
       currentUser = { id: u.id, email: u.email };
+      showUser();
       startApp();
     } else {
       loginModal.classList.add('show');
@@ -1240,24 +1256,41 @@
     }
   }
 
+  function showUser() {
+    const el = document.getElementById('userInfo');
+    if (el) el.textContent = currentUser ? currentUser.email : '';
+  }
+
   async function doLogin() {
     if (!sb) return;
     const email = loginEmail.value.trim();
     const password = loginPass.value;
     if (!email || !password) { loginMsg.textContent = 'Isi email dan password.'; return; }
-    loginMsg.textContent = 'Masuk...';
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) { loginMsg.textContent = 'Gagal masuk: ' + error.message; return; }
-    currentUser = { id: data.user.id, email: data.user.email };
-    loginPass.value = '';
+    const btn = document.getElementById('btnLogin');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Masuk...';
     loginMsg.textContent = '';
-    loginModal.classList.remove('show');
-    startApp();
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { loginMsg.textContent = 'Gagal masuk: ' + error.message; return; }
+      currentUser = { id: data.user.id, email: data.user.email };
+      loginPass.value = '';
+      loginModal.classList.remove('show');
+      showUser();
+      startApp();
+      flash('Masuk sebagai ' + currentUser.email);
+    } catch (e) {
+      loginMsg.textContent = 'Gagal masuk. Cek koneksi internet.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Masuk';
+    }
   }
 
   async function doLogout() {
     if (sb) await sb.auth.signOut();
     currentUser = null;
+    showUser();
     stopSync();
     setSyncState('');
     loginPass.value = '';
