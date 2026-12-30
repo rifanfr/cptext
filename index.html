@@ -310,11 +310,16 @@
   #syncMsg { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
 
   footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
     padding: 4px 8px;
     font-size: 12px;
     color: var(--muted);
     border-top: 1px solid var(--line);
   }
+  #syncState.ok { color: #2e8b57; }
+  #syncState.err { color: #d33; }
 </style>
 </head>
 <body>
@@ -368,7 +373,7 @@
   </div>
 </div>
 
-<footer id="status">1 baris · 0 karakter</footer>
+<footer><span id="status">1 baris · 0 karakter</span><span id="syncState"></span></footer>
 <input id="fileInput" type="file" hidden>
 
 <div id="syncModal" class="modal">
@@ -979,6 +984,7 @@
   function stopSync() {
     syncCode = '';
     storageSet(KEY_SYNC, '');
+    setSyncState('');
     clearInterval(pollTimer);
     pollTimer = null;
     lastRemoteTime = 0;
@@ -1008,6 +1014,19 @@
     startPolling();
   }
 
+  // Penanda status sinkron: '', 'saving', 'ok', 'error'
+  function setSyncState(kind) {
+    const el = document.getElementById('syncState');
+    if (!el) return;
+    el.classList.remove('ok', 'err');
+    if (!syncCode) { el.textContent = ''; return; }
+    if (kind === 'saving') { el.textContent = 'Menyimpan...'; return; }
+    if (kind === 'error') { el.textContent = 'Gagal sinkron ✗'; el.classList.add('err'); return; }
+    const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    el.textContent = 'Tersinkron ✓ ' + jam;
+    el.classList.add('ok');
+  }
+
   async function pushRemote() {
     if (!sb || !syncCode) return;
     const key = syncKey();
@@ -1018,11 +1037,12 @@
       p_name: name,
       p_content: content
     });
-    if (error) { flash('Gagal sinkron: ' + error.message); return; }
+    if (error) { setSyncState('error'); flash('Gagal sinkron: ' + error.message); return; }
     if (key !== syncKey()) return; // tab sudah pindah, jangan tulis ke state tab lain
     lastSentContent = content;
     lastSentName = name;
     lastRemoteTime = new Date(data).getTime();
+    setSyncState('ok');
   }
 
   async function loadRemote(firstTime) {
@@ -1030,7 +1050,7 @@
     const key = syncKey();
     const { data, error } = await sb.rpc('get_note', { p_code: key });
     if (key !== syncKey()) return; // tab sudah pindah
-    if (error) { flash('Gagal sinkron: ' + error.message); return; }
+    if (error) { setSyncState('error'); flash('Gagal sinkron: ' + error.message); return; }
     const row = data && data[0];
     if (!row) {
       await pushRemote();
@@ -1043,6 +1063,7 @@
       }
     }
     const remoteTime = new Date(row.updated_at).getTime();
+    setSyncState('ok');
     if (firstTime || remoteTime > lastRemoteTime) {
       lastRemoteTime = remoteTime;
       if (ta.value !== row.content || nameEl.value !== row.name) {
@@ -1059,11 +1080,14 @@
 
   function scheduleCloudSave() {
     if (!sb || !syncCode) return;
+    setSyncState('saving');
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(async () => {
       cloudTimer = null;
       if (ta.value !== lastSentContent || safeName(nameEl.value) !== lastSentName) {
         await pushRemote();
+      } else {
+        setSyncState('ok');
       }
     }, 800);
   }
@@ -1091,6 +1115,8 @@
   if (sb && syncCode) {
     loadRemote(false);
     startPolling();
+  } else {
+    setSyncState('');
   }
 </script>
 </body>
