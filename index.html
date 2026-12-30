@@ -200,8 +200,8 @@
     display: flex;
     min-height: 0;
     font-family: Consolas, Menlo, monospace;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--fs, 14px);
+    line-height: var(--lh, 20px);
   }
   #gutter {
     overflow: hidden;
@@ -227,7 +227,7 @@
     margin: 0;
     padding: 8px;
     font: inherit;
-    line-height: 20px;
+    line-height: var(--lh, 20px);
     white-space: pre;
     overflow: hidden;
     color: var(--fg);
@@ -246,7 +246,7 @@
     resize: none;
     padding: 8px;
     font: inherit;
-    line-height: 20px;
+    line-height: var(--lh, 20px);
     white-space: pre;
     overflow: auto;
     tab-size: 2;
@@ -354,6 +354,10 @@
     <div class="dropdown">
       <button data-act="theme"><span id="themeLabel">Mode gelap</span></button>
       <button data-act="lines"><span id="linesLabel">Sembunyikan nomor baris</span></button>
+      <div class="sep"></div>
+      <button data-act="zoomin">Perbesar teks</button>
+      <button data-act="zoomout">Perkecil teks</button>
+      <button data-act="zoomreset">Ukuran teks normal</button>
     </div>
   </div>
 </nav>
@@ -548,6 +552,21 @@
       saveTabsNow();
       scheduleCloudSave();
     }, 300);
+  }
+
+  // ---------- Ukuran teks ----------
+  const KEY_ZOOM = 'catatan.zoom';
+  let zoomStep = 0;
+
+  function applyZoom(step) {
+    zoomStep = Math.max(-3, Math.min(8, step));
+    const fs = 14 + zoomStep * 2;
+    const lh = Math.round(fs * 1.43);
+    root.style.setProperty('--fs', fs + 'px');
+    root.style.setProperty('--lh', lh + 'px');
+    storageSet(KEY_ZOOM, String(zoomStep));
+    lastLineCount = 0; // paksa nomor baris dihitung ulang
+    updateView();
   }
 
   // ---------- Tema terang / gelap ----------
@@ -894,6 +913,9 @@
       case 'theme': toggleTheme(); break;
       case 'sync': openSync(); break;
       case 'lines': setLinesVisible(gutter.classList.contains('hidden')); break;
+      case 'zoomin': applyZoom(zoomStep + 1); break;
+      case 'zoomout': applyZoom(zoomStep - 1); break;
+      case 'zoomreset': applyZoom(0); break;
     }
   }
 
@@ -1110,7 +1132,7 @@
   loadTheme();
   loadLines();
   loadSaved();
-  updateView();
+  applyZoom(parseInt(storageGet(KEY_ZOOM) || '0', 10) || 0);
 
   if (sb && syncCode) {
     loadRemote(false);
